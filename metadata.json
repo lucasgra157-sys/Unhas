@@ -1,0 +1,6 @@
+{
+  "name": "Estúdio Shorts Kids",
+  "description": "Criador de vídeos verticais 9:16 (YouTube Shorts) para canal infantil com desafios interativos do Estúdio de Unhas, trilha sonora, efeitos sonoros e exportação de vídeo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
