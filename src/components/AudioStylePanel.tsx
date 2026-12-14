@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { Upload, X } from 'lucide-react';
+import { REAL_BACKDROP_PATHS } from '../lib/nailAssets';
 import {
   AudioSettings,
   BackdropTheme,
@@ -19,7 +20,32 @@ const BACKDROP_OPTIONS: {
   id: BackdropTheme;
   label: string;
   swatch: string;
+  image?: string;
 }[] = [
+  {
+    id: 'salon',
+    label: 'Salão de Beleza',
+    swatch: 'linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%)',
+    image: REAL_BACKDROP_PATHS.salon,
+  },
+  {
+    id: 'vanity',
+    label: 'Penteadeira',
+    swatch: 'linear-gradient(135deg, #fef3c7 0%, #fce7f3 100%)',
+    image: REAL_BACKDROP_PATHS.vanity,
+  },
+  {
+    id: 'beach',
+    label: 'Praia Ensolarada',
+    swatch: 'linear-gradient(180deg, #7dd3fc 0%, #fde68a 100%)',
+    image: REAL_BACKDROP_PATHS.beach,
+  },
+  {
+    id: 'christmas',
+    label: 'Natal Desfocado',
+    swatch: 'linear-gradient(180deg, #7f1d1d 0%, #fef2f2 100%)',
+    image: REAL_BACKDROP_PATHS.christmas,
+  },
   {
     id: 'pastel-dots',
     label: 'Bolinhas Pastel',
@@ -86,7 +112,7 @@ export const AudioStylePanel: React.FC<AudioStylePanelProps> = ({
 
         <div>
           <label className="block text-xs font-medium text-slate-600 mb-1.5">
-            Fundo animado do Short
+            Cenário do Short (9:16)
           </label>
           <div className="grid grid-cols-2 gap-2">
             {BACKDROP_OPTIONS.map((opt) => (
@@ -102,10 +128,19 @@ export const AudioStylePanel: React.FC<AudioStylePanelProps> = ({
                     : 'border-slate-200 hover:border-slate-300 text-slate-700'
                 }`}
               >
-                <span
-                  className="w-6 h-6 rounded-md border border-slate-200 shrink-0"
-                  style={{ background: opt.swatch }}
-                />
+                {opt.image ? (
+                  <img
+                    src={opt.image}
+                    alt={opt.label}
+                    className="w-6 h-8 rounded object-cover border border-slate-200 shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <span
+                    className="w-6 h-8 rounded border border-slate-200 shrink-0"
+                    style={{ background: opt.swatch }}
+                  />
+                )}
                 <span className="text-xs font-medium truncate">
                   {opt.label}
                 </span>

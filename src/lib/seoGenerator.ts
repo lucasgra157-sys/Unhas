@@ -1,4 +1,10 @@
-import { COLOR_META, MODE_LABELS } from './nailAssets';
+import {
+  CHARACTER_HAND_LABELS,
+  COLLECTION_LABELS,
+  COLOR_META,
+  FINISH_LABELS,
+  MODE_LABELS,
+} from './nailAssets';
 import { CompiledTimeline } from './shortsTimeline';
 import { NailColorKey, ProjectSettings, RoundConfig } from '../types/shorts';
 
@@ -73,7 +79,7 @@ function fitTagsWithin500(candidates: string[]): string[] {
   for (const raw of candidates) {
     const clean = raw.trim().toLowerCase();
     if (!clean || seen.has(clean)) continue;
-    const addedLen = clean.length + (unique.length > 0 ? 2 : 0); // ", "
+    const addedLen = clean.length + (unique.length > 0 ? 2 : 0);
     if (totalLen + addedLen > 495) continue;
     seen.add(clean);
     unique.push(clean);
@@ -90,6 +96,15 @@ export function generateVideoSeo(params: {
 }): GeneratedSeo {
   const { config, rounds, timeline, settings } = params;
   const colors = getUniqueColorsFromRounds(rounds);
+  const collectionsUsed = Array.from(
+    new Set(rounds.map((r) => COLLECTION_LABELS[r.collection]))
+  );
+  const finishesUsed = Array.from(
+    new Set(rounds.map((r) => FINISH_LABELS[r.nailFinish]))
+  );
+  const handsUsed = Array.from(
+    new Set(rounds.map((r) => CHARACTER_HAND_LABELS[r.characterHand]))
+  );
   const durationSec = Math.round(timeline.totalDurationMs / 1000);
   const isShort60 = durationSec <= 60;
   const keyword = config.focusKeyword.trim() || 'unhas divertidas infantil';
@@ -115,7 +130,7 @@ export function generateVideoSeo(params: {
       titleOptions = [
         `Você Consegue Acertar as ${count} Unhas? 🎨 ${keyword}`,
         `Qual Cor Venceu? Desafio das Unhas ${topColorPt} e ${colorNamesPt[1] ?? 'Azul'}!`,
-        `${count} Desafios de Unhas Coloridas — Quantas Você Acertou?`,
+        `${count} Desafios de Unhas (${collectionsUsed[0] ?? 'Cores'}) — Quantas Você Acertou?`,
       ];
     } else if (config.titleStyle === 'educational') {
       titleOptions = [
@@ -126,7 +141,7 @@ export function generateVideoSeo(params: {
     } else {
       titleOptions = [
         `Desafio das Unhas Kids (${count} Níveis) · ${keyword}`,
-        `Mão Modelo vs Contagem de Cores! Estúdio de Unhas Infantil`,
+        `Arco-íris vs Duelo de Looks! Estúdio de Unhas Infantil`,
         `Super Desafio de ${count} Rodadas Pintando as Unhas!`,
       ];
     }
@@ -140,7 +155,7 @@ export function generateVideoSeo(params: {
         .map((g) => `${g.count}× ${COLOR_META[g.color].labelPt}`)
         .join(', ');
       chapters.push(
-        `${formatChapterTimestamp(r.startMs)} Rodada ${idx + 1}: ${MODE_LABELS[r.round.mode]} (${colSummary})`
+        `${formatChapterTimestamp(r.startMs)} Rodada ${idx + 1}: ${MODE_LABELS[r.round.mode]} · ${COLLECTION_LABELS[r.round.collection]} (${colSummary})`
       );
     });
     if (settings.outroEnabled) {
@@ -149,7 +164,7 @@ export function generateVideoSeo(params: {
 
     description = [
       `Divirta-se com ${count} rodadas de ${keyword} no ${channel}!`,
-      `Neste vídeo infantil educativo, as crianças praticam atenção visual, contagem de 1 a 5 e reconhecimento das cores: ${colorNamesPt.join(', ')}.`,
+      `Neste vídeo infantil educativo, exploramos ${collectionsUsed.join(', ')} com acabamentos ${finishesUsed.slice(0, 3).join(', ')} e cores (${colorNamesPt.join(', ')}).`,
       '',
       'Capítulos do vídeo:',
       ...chapters,
@@ -175,9 +190,10 @@ export function generateVideoSeo(params: {
       'desafio das cores para crianças',
       'jogos de unhas infantil',
       isShort60 ? 'shorts infantil' : 'compilação infantil',
-      config.niche === 'satisfying-asmr' ? 'asmr infantil relaxante' : 'desenho educativo',
+      ...collectionsUsed.map((c) => `unhas ${c.toLowerCase()}`),
+      ...finishesUsed.slice(0, 3).map((f) => `unhas ${f.toLowerCase()}`),
+      ...handsUsed.slice(0, 2).map((h) => h.toLowerCase()),
       ...colorNamesPt.map((c) => `cor ${c.toLowerCase()}`),
-      ...colorNamesPt.map((c) => `unhas ${c.toLowerCase()}`),
       channel.replace('@', ''),
     ];
 

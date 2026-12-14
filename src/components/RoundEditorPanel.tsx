@@ -9,19 +9,27 @@ import {
 } from 'lucide-react';
 import {
   ALL_COLORS,
+  CHARACTER_HAND_LABELS,
   CLASSIC_COLORS,
+  COLLECTION_LABELS,
   COLOR_META,
+  FINISH_LABELS,
   MODE_LABELS,
+  SHAPE_LABELS,
   SKIN_TONE_LABELS,
   createRoundFromMode,
   deriveColorGroupsFromPlan,
 } from '../lib/nailAssets';
 import {
   ChallengeMode,
+  CharacterHand,
   LoadedNailAssets,
   NailColorKey,
+  NailFinish,
+  NailShape,
   RoundConfig,
   SkinTone,
+  StickerCollection,
 } from '../types/shorts';
 
 interface RoundEditorPanelProps {
@@ -51,7 +59,11 @@ function formatMinSec(ms: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-const FINGER_NAMES = ['Polegar', 'Indicador', 'Médio', 'Anelar', 'Mindinho'];
+const FINGER_NAMES_5 = ['Polegar', 'Indicador', 'Médio', 'Anelar', 'Mindinho'];
+const FINGER_NAMES_10 = [
+  'E1 Pol.', 'E2 Ind.', 'E3 Méd.', 'E4 Ane.', 'E5 Min.',
+  'D1 Pol.', 'D2 Ind.', 'D3 Méd.', 'D4 Ane.', 'D5 Min.',
+];
 
 export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
   assets,
@@ -80,72 +92,58 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
 
   const availableColors = useExtendedColors ? ALL_COLORS : CLASSIC_COLORS;
 
-  const handleModeChange = (mode: ChallengeMode) => {
+  const rebuildRound = (
+    overrides: Partial<{
+      mode: ChallengeMode;
+      skinTone: SkinTone;
+      characterHand: CharacterHand;
+      nailFinish: NailFinish;
+      nailShape: NailShape;
+      collection: StickerCollection;
+      forcedSingleColor: NailColorKey;
+    }>,
+    preserveText = false
+  ) => {
     if (!selectedRound) return;
+    const mode = overrides.mode ?? selectedRound.mode;
+    const skinTone = overrides.skinTone ?? selectedRound.skinTone;
+    const characterHand = overrides.characterHand ?? selectedRound.characterHand;
+    const nailFinish = overrides.nailFinish ?? selectedRound.nailFinish;
+    const nailShape = overrides.nailShape ?? selectedRound.nailShape;
+    const collection = overrides.collection ?? selectedRound.collection;
+
     const regenerated = createRoundFromMode(
       assets,
       mode,
-      selectedRound.skinTone,
-      useExtendedColors
-    );
-    onUpdateRound(selectedRound.id, {
-      ...regenerated,
-      id: selectedRound.id,
-      showEducationalLabels: selectedRound.showEducationalLabels,
-    });
-    setEditingNailIdx(null);
-  };
-
-  const handleSkinChange = (skinTone: SkinTone) => {
-    if (!selectedRound) return;
-    onUpdateRound(selectedRound.id, { ...selectedRound, skinTone });
-  };
-
-  const handleReshuffleStickers = () => {
-    if (!selectedRound) return;
-    const regenerated = createRoundFromMode(
-      assets,
-      selectedRound.mode,
-      selectedRound.skinTone,
-      useExtendedColors
-    );
-    onUpdateRound(selectedRound.id, {
-      ...regenerated,
-      id: selectedRound.id,
-      hookText: selectedRound.hookText,
-      completeText: selectedRound.completeText,
-      showEducationalLabels: selectedRound.showEducationalLabels,
-    });
-    setEditingNailIdx(null);
-  };
-
-  const handleSingleColorPick = (color: NailColorKey) => {
-    if (!selectedRound) return;
-    const regenerated = createRoundFromMode(
-      assets,
-      'single',
-      selectedRound.skinTone,
+      skinTone,
       useExtendedColors,
-      color
+      {
+        characterHand,
+        nailFinish,
+        nailShape,
+        collection,
+        forcedSingleColor: overrides.forcedSingleColor,
+      }
     );
+
     onUpdateRound(selectedRound.id, {
       ...regenerated,
       id: selectedRound.id,
+      hookText: preserveText ? selectedRound.hookText : regenerated.hookText,
+      completeText: preserveText
+        ? selectedRound.completeText
+        : regenerated.completeText,
       showEducationalLabels: selectedRound.showEducationalLabels,
     });
+    setEditingNailIdx(null);
   };
 
   const handlePickStickerForNail = (nailIdx: number, stickerIndex: number) => {
     if (!selectedRound) return;
-    const nextPlan = [...selectedRound.plan] as [
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
+    const collectionStickers = assets.collections[selectedRound.collection];
+    const nextPlan = [...selectedRound.plan];
     nextPlan[nailIdx] = stickerIndex;
-    const nextGroups = deriveColorGroupsFromPlan(nextPlan, assets.stickers);
+    const nextGroups = deriveColorGroupsFromPlan(nextPlan, collectionStickers);
     onUpdateRound(selectedRound.id, {
       ...selectedRound,
       plan: nextPlan,
@@ -153,6 +151,15 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
     });
     setEditingNailIdx(null);
   };
+
+  const activeCollectionStickers = selectedRound
+    ? assets.collections[selectedRound.collection]
+    : assets.stickers;
+
+  const fingerLabels =
+    selectedRound?.characterHand === 'two-hands'
+      ? FINGER_NAMES_10
+      : FINGER_NAMES_5;
 
   return (
     <aside className="h-full min-h-0 flex flex-col bg-white border-r border-slate-200 overflow-hidden">
@@ -253,7 +260,7 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
 
       <div className="flex-1 min-h-0 overflow-y-auto studio-scroll divide-y divide-slate-200">
         {/* Storyboard List */}
-        <div className="divide-y divide-slate-100 max-h-[215px] overflow-y-auto studio-scroll">
+        <div className="divide-y divide-slate-100 max-h-[190px] overflow-y-auto studio-scroll">
           {rounds.map((round, idx) => {
             const isActive = round.id === selectedRound?.id;
             return (
@@ -263,33 +270,34 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
                   onSelectRound(round.id);
                   onJumpToRound(round.id);
                 }}
-                className={`px-4 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                className={`px-4 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                   isActive ? 'bg-rose-50/70' : 'hover:bg-slate-50'
                 }`}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <span className="font-mono text-xs font-semibold text-slate-400 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}.
                     </span>
                     <span
-                      className={`text-sm font-semibold truncate ${
+                      className={`text-xs font-semibold truncate ${
                         isActive ? 'text-rose-700' : 'text-slate-900'
                       }`}
                     >
                       {MODE_LABELS[round.mode]}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500 pl-6 truncate">
-                    <span>Pele {SKIN_TONE_LABELS[round.skinTone]}</span>
+                  <div className="flex items-center gap-1 text-[11px] text-slate-500 pl-6 truncate">
+                    <span>{COLLECTION_LABELS[round.collection]}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1">
-                      {round.colorGroups.map((g) => (
+                    <span>{FINISH_LABELS[round.nailFinish].split(' ')[0]}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-0.5">
+                      {round.colorGroups.slice(0, 4).map((g) => (
                         <span
                           key={g.color}
                           className="inline-block w-2 h-2 rounded-full border border-black/15"
                           style={{ backgroundColor: COLOR_META[g.color].hex }}
-                          title={`${g.count}× ${COLOR_META[g.color].labelPt}`}
                         />
                       ))}
                     </span>
@@ -344,14 +352,14 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
 
         {/* Active Round Detail Editor */}
         {selectedRound && (
-          <div className="p-4 space-y-4">
+          <div className="p-4 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-sm font-bold text-slate-900">
                 Editar Cena Selecionada
               </h3>
               <button
                 type="button"
-                onClick={handleReshuffleStickers}
+                onClick={() => rebuildRound({}, true)}
                 className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Shuffle className="w-3.5 h-3.5" />
@@ -359,30 +367,57 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
               </button>
             </div>
 
-            {/* Challenge Mode */}
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                Tipo de desafio
-              </label>
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg">
-                {(['model', 'count', 'single'] as ChallengeMode[]).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => handleModeChange(m)}
-                    className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate cursor-pointer ${
-                      selectedRound.mode === m
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {m === 'model'
-                      ? 'Mão modelo'
-                      : m === 'count'
-                        ? 'Contagem'
-                        : 'Cor única'}
-                  </button>
-                ))}
+            {/* Modo & Coleção */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label
+                  htmlFor="round-mode"
+                  className="block text-xs font-medium text-slate-600 mb-1"
+                >
+                  Modo do desafio
+                </label>
+                <select
+                  id="round-mode"
+                  value={selectedRound.mode}
+                  onChange={(e) =>
+                    rebuildRound({ mode: e.target.value as ChallengeMode })
+                  }
+                  className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-500"
+                >
+                  {(Object.keys(MODE_LABELS) as ChallengeMode[]).map((m) => (
+                    <option key={m} value={m}>
+                      {MODE_LABELS[m]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="round-collection"
+                  className="block text-xs font-medium text-slate-600 mb-1"
+                >
+                  Coleção temática
+                </label>
+                <select
+                  id="round-collection"
+                  value={selectedRound.collection}
+                  onChange={(e) =>
+                    rebuildRound(
+                      { collection: e.target.value as StickerCollection },
+                      true
+                    )
+                  }
+                  className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-500"
+                >
+                  {(Object.keys(COLLECTION_LABELS) as StickerCollection[]).map(
+                    (c) => (
+                      <option key={c} value={c}>
+                        {COLLECTION_LABELS[c]}
+                      </option>
+                    )
+                  )}
+                </select>
               </div>
             </div>
 
@@ -390,7 +425,7 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
             {selectedRound.mode === 'single' && (
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                  Cor principal das 5 unhas
+                  Cor principal das unhas
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {availableColors.map((col) => {
@@ -400,9 +435,14 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
                       <button
                         key={col}
                         type="button"
-                        onClick={() => handleSingleColorPick(col)}
+                        onClick={() =>
+                          rebuildRound({
+                            mode: 'single',
+                            forcedSingleColor: col,
+                          })
+                        }
                         title={COLOR_META[col].labelPt}
-                        className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer ${
+                        className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
                           isSelected
                             ? 'border-slate-900 scale-110'
                             : 'border-white shadow-xs hover:scale-105'
@@ -415,39 +455,138 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
               </div>
             )}
 
-            {/* Skin Tone */}
+            {/* Acabamento & Mão-personagem */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label
+                  htmlFor="round-finish"
+                  className="block text-xs font-medium text-slate-600 mb-1"
+                >
+                  Acabamento
+                </label>
+                <select
+                  id="round-finish"
+                  value={selectedRound.nailFinish}
+                  onChange={(e) =>
+                    onUpdateRound(selectedRound.id, {
+                      ...selectedRound,
+                      nailFinish: e.target.value as NailFinish,
+                    })
+                  }
+                  className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-500"
+                >
+                  {(Object.keys(FINISH_LABELS) as NailFinish[]).map((f) => (
+                    <option key={f} value={f}>
+                      {FINISH_LABELS[f]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="round-hand"
+                  className="block text-xs font-medium text-slate-600 mb-1"
+                >
+                  Mão-personagem
+                </label>
+                <select
+                  id="round-hand"
+                  value={selectedRound.characterHand}
+                  onChange={(e) =>
+                    rebuildRound(
+                      { characterHand: e.target.value as CharacterHand },
+                      false
+                    )
+                  }
+                  className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-500"
+                >
+                  {(Object.keys(CHARACTER_HAND_LABELS) as CharacterHand[]).map(
+                    (h) => (
+                      <option key={h} value={h}>
+                        {CHARACTER_HAND_LABELS[h]}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+            </div>
+
+            {/* Formato da Unha */}
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                Tom de pele da mão
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                Formato das unhas
               </label>
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg">
-                {(['light', 'tan', 'brown'] as SkinTone[]).map((tone) => (
+              <div className="grid grid-cols-5 gap-1 p-1 bg-slate-100 rounded-lg">
+                {(Object.keys(SHAPE_LABELS) as NailShape[]).map((sh) => (
                   <button
-                    key={tone}
+                    key={sh}
                     type="button"
-                    onClick={() => handleSkinChange(tone)}
-                    className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      selectedRound.skinTone === tone
+                    onClick={() =>
+                      onUpdateRound(selectedRound.id, {
+                        ...selectedRound,
+                        nailShape: sh,
+                      })
+                    }
+                    title={SHAPE_LABELS[sh]}
+                    className={`px-1 py-1 text-[11px] font-medium rounded-md transition-colors truncate cursor-pointer ${
+                      selectedRound.nailShape === sh
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    {SKIN_TONE_LABELS[tone]}
+                    {sh === 'original'
+                      ? 'Padrão'
+                      : sh === 'almond'
+                        ? 'Amend.'
+                        : sh === 'stiletto'
+                          ? 'Stiletto'
+                          : sh === 'ballerina'
+                            ? 'Bailar.'
+                            : 'Gigante'}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* 5-Nail Visual Sticker Customizer */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-slate-600">
-                  Adesivos das 5 unhas (clique para trocar)
+            {/* Skin Tone */}
+            {selectedRound.characterHand !== 'kitty' && (
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Tom de pele
                 </label>
+                <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg">
+                  {(['light', 'tan', 'brown'] as SkinTone[]).map((tone) => (
+                    <button
+                      key={tone}
+                      type="button"
+                      onClick={() =>
+                        onUpdateRound(selectedRound.id, {
+                          ...selectedRound,
+                          skinTone: tone,
+                        })
+                      }
+                      className={`px-2 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                        selectedRound.skinTone === tone
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {SKIN_TONE_LABELS[tone]}
+                    </button>
+                  ))}
+                </div>
               </div>
+            )}
+
+            {/* 5 or 10-Nail Visual Sticker Customizer */}
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                Adesivos ({selectedRound.plan.length} unhas · clique para trocar)
+              </label>
               <div className="grid grid-cols-5 gap-1.5">
                 {selectedRound.plan.map((stIdx, nailIdx) => {
-                  const st = assets.stickers[stIdx];
+                  const st = activeCollectionStickers[stIdx];
                   const isEditing = editingNailIdx === nailIdx;
                   return (
                     <button
@@ -456,7 +595,7 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
                       onClick={() =>
                         setEditingNailIdx(isEditing ? null : nailIdx)
                       }
-                      className={`flex flex-col items-center p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                      className={`flex flex-col items-center p-1 rounded-lg border transition-colors cursor-pointer ${
                         isEditing
                           ? 'border-rose-600 bg-rose-50'
                           : 'border-slate-200 bg-slate-50 hover:border-slate-300'
@@ -465,13 +604,13 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
                       {st && (
                         <img
                           src={st.src}
-                          alt={FINGER_NAMES[nailIdx]}
-                          className="w-7 h-10 object-contain"
+                          alt={fingerLabels[nailIdx] ?? `Unha ${nailIdx + 1}`}
+                          className="w-6 h-8 object-contain"
                           referrerPolicy="no-referrer"
                         />
                       )}
-                      <span className="text-[10px] text-slate-500 mt-1 truncate max-w-full">
-                        {FINGER_NAMES[nailIdx]}
+                      <span className="text-[10px] text-slate-500 mt-0.5 truncate max-w-full">
+                        {fingerLabels[nailIdx] ?? `U${nailIdx + 1}`}
                       </span>
                     </button>
                   );
@@ -482,7 +621,7 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
                 <div className="mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-slate-700">
-                      Escolher adesivo · {FINGER_NAMES[editingNailIdx]}
+                      Escolher adesivo · {fingerLabels[editingNailIdx]}
                     </span>
                     <button
                       type="button"
@@ -492,8 +631,8 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
                       Fechar
                     </button>
                   </div>
-                  <div className="grid grid-cols-6 gap-1.5 max-h-40 overflow-y-auto studio-scroll">
-                    {assets.stickers.map((st) => {
+                  <div className="grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto studio-scroll">
+                    {activeCollectionStickers.map((st) => {
                       const active =
                         selectedRound.plan[editingNailIdx] === st.index;
                       return (
@@ -503,7 +642,7 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
                           onClick={() =>
                             handlePickStickerForNail(editingNailIdx, st.index)
                           }
-                          title={COLOR_META[st.color].labelPt}
+                          title={`${COLOR_META[st.color].labelPt}${st.motifLabel ? ` · ${st.motifLabel}` : ''}`}
                           className={`p-1 rounded-md border flex items-center justify-center cursor-pointer ${
                             active
                               ? 'border-rose-600 bg-white'
@@ -524,7 +663,7 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
               )}
             </div>
 
-            {/* Kid Hook Caption & Badge */}
+            {/* Hook & Badge */}
             <div>
               <label
                 htmlFor="round-hook"
@@ -535,7 +674,7 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
               <input
                 id="round-hook"
                 type="text"
-                maxLength={48}
+                maxLength={54}
                 value={selectedRound.hookText}
                 onChange={(e) =>
                   onUpdateRound(selectedRound.id, {
@@ -543,8 +682,8 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
                     hookText: e.target.value,
                   })
                 }
-                placeholder="Ex: Quantas unhas rosas?"
-                className="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-500"
+                placeholder="Ex: Qual unha está errada?"
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-500"
               />
             </div>
 
@@ -567,7 +706,7 @@ export const RoundEditorPanel: React.FC<RoundEditorPanelProps> = ({
                   })
                 }
                 placeholder="Pronto!"
-                className="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-500"
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-500"
               />
             </div>
 

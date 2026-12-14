@@ -1,5 +1,49 @@
 export type SkinTone = 'light' | 'tan' | 'brown';
-export type ChallengeMode = 'model' | 'count' | 'single';
+
+export type CharacterHand =
+  | 'standard'
+  | 'princess'
+  | 'mermaid'
+  | 'kitty'
+  | 'baby'
+  | 'two-hands';
+
+export type NailFinish =
+  | 'classic'
+  | 'glitter'
+  | 'metallic'
+  | 'gradient'
+  | 'french'
+  | 'holographic'
+  | 'neon';
+
+export type NailShape =
+  | 'original'
+  | 'almond'
+  | 'stiletto'
+  | 'ballerina'
+  | 'giant';
+
+export type StickerCollection =
+  | 'original'
+  | 'natal'
+  | 'oceano'
+  | 'doces'
+  | 'animais'
+  | 'frutas'
+  | 'espaco'
+  | 'escola';
+
+export type ChallengeMode =
+  | 'model'
+  | 'count'
+  | 'single'
+  | 'memory'
+  | 'find-wrong'
+  | 'rainbow'
+  | 'mystery'
+  | 'look-duel';
+
 export type NailColorKey =
   | 'red'
   | 'orange'
@@ -14,7 +58,11 @@ export type BackdropTheme =
   | 'pastel-dots'
   | 'sky-clouds'
   | 'confetti-party'
-  | 'clean-studio';
+  | 'clean-studio'
+  | 'salon'
+  | 'vanity'
+  | 'beach'
+  | 'christmas';
 
 export type ExportResolution = '720x1280' | '1080x1920';
 export type ExportFps = 30 | 60;
@@ -44,6 +92,7 @@ export interface LoadedSticker {
   color: NailColorKey;
   src: string;
   image: HTMLImageElement;
+  motifLabel?: string;
 }
 
 export interface LoadedNailAssets {
@@ -53,6 +102,12 @@ export interface LoadedNailAssets {
   handSrcs: Record<SkinTone, string>;
   stickers: LoadedSticker[];
   byColor: Record<NailColorKey, LoadedSticker[]>;
+  collections: Record<StickerCollection, LoadedSticker[]>;
+  collectionsByColor: Record<
+    StickerCollection,
+    Record<NailColorKey, LoadedSticker[]>
+  >;
+  backdrops: Partial<Record<BackdropTheme, HTMLImageElement>>;
 }
 
 export interface ColorGroupSpec {
@@ -64,8 +119,25 @@ export interface RoundConfig {
   id: string;
   mode: ChallengeMode;
   skinTone: SkinTone;
-  /** Exact 5 sticker indices (thumb/index/middle/ring/pinky matching D.nails order) */
-  plan: [number, number, number, number, number];
+  characterHand: CharacterHand;
+  nailFinish: NailFinish;
+  nailShape: NailShape;
+  collection: StickerCollection;
+  /** 5 sticker indices (single hand) or 10 sticker indices (two-hands) */
+  plan: number[];
+  /** Used by 'find-wrong' mode: which nail gets painted wrong first before correction */
+  wrongSwap?: {
+    nailIdx: number;
+    wrongStickerIdx: number;
+  };
+  /** Used by 'look-duel' mode */
+  duelConfig?: {
+    labelA: string;
+    labelB: string;
+    altFinish: NailFinish;
+    altPlan: number[];
+    winner: 'A' | 'B';
+  };
   /** Color distribution used for count/single top card */
   colorGroups: ColorGroupSpec[];
   /** Kid-friendly hook caption shown during the round */
@@ -78,14 +150,14 @@ export interface RoundConfig {
 
 export interface AudioSettings {
   musicEnabled: boolean;
-  musicVolume: number; // 0..1
+  musicVolume: number;
   musicTempo: 'normal' | 'upbeat';
   sfxEnabled: boolean;
-  sfxVolume: number; // 0..1
-  voicePreviewEnabled: boolean; // browser pt-BR TTS on preview
+  sfxVolume: number;
+  voicePreviewEnabled: boolean;
   customAudioName: string | null;
   customAudioUrl: string | null;
-  customAudioVolume: number; // 0..1
+  customAudioVolume: number;
 }
 
 export interface ProjectSettings {

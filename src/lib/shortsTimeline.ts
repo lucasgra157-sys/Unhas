@@ -1,8 +1,136 @@
 import {
+  CharacterHand,
   LoadedNailAssets,
+  NailSlot,
   ProjectSettings,
   RoundConfig,
 } from '../types/shorts';
+
+export const STAGE_W = 720;
+export const STAGE_H = 1280;
+export const NAIL_SCALE_K = 1.2;
+
+export interface HandNailGeometry {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  a: number;
+}
+
+export interface HandLayoutSpec {
+  hands: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    flipX?: boolean;
+  }[];
+  nails: HandNailGeometry[];
+  avgW: number;
+  avgH: number;
+}
+
+// Kitty paw normalized nail coordinates (matching 5 cute kitty claws)
+const KITTY_NAILS: NailSlot[] = [
+  { x: 0.14, y: 0.34, l: 0.052, w: 0.032, a: 55 },
+  { x: 0.31, y: 0.16, l: 0.056, w: 0.035, a: 80 },
+  { x: 0.50, y: 0.11, l: 0.058, w: 0.036, a: 90 },
+  { x: 0.69, y: 0.16, l: 0.056, w: 0.035, a: 100 },
+  { x: 0.86, y: 0.34, l: 0.052, w: 0.032, a: -55 },
+];
+
+export function computeHandLayout(
+  characterHand: CharacterHand,
+  ratio: number,
+  baseNails: NailSlot[]
+): HandLayoutSpec {
+  if (characterHand === 'two-hands') {
+    const HH = 560;
+    const HW = HH * ratio;
+    const HT = 385;
+    const leftX = 360 - HW - 18;
+    const rightX = 360 + 18;
+
+    const leftNails: HandNailGeometry[] = baseNails.map((n) => ({
+      x: leftX + n.x * HW,
+      y: HT + n.y * HH,
+      w: n.l * HH * NAIL_SCALE_K,
+      h: n.w * HH * NAIL_SCALE_K,
+      a: n.a,
+    }));
+
+    // Mirrored right hand nails
+    const rightNails: HandNailGeometry[] = baseNails.map((n) => ({
+      x: rightX + (1 - n.x) * HW,
+      y: HT + n.y * HH,
+      w: n.l * HH * NAIL_SCALE_K,
+      h: n.w * HH * NAIL_SCALE_K,
+      a: -n.a,
+    }));
+
+    const nails = [...leftNails, ...rightNails];
+    const avgW = nails.reduce((s, q) => s + q.w, 0) / nails.length;
+    const avgH = nails.reduce((s, q) => s + q.h, 0) / nails.length;
+
+    return {
+      hands: [
+        { x: leftX, y: HT, w: HW, h: HH, flipX: false },
+        { x: rightX, y: HT, w: HW, h: HH, flipX: true },
+      ],
+      nails,
+      avgW,
+      avgH,
+    };
+  }
+
+  if (characterHand === 'kitty') {
+    const HH = 640;
+    const HW = 470;
+    const HL = (STAGE_W - HW) / 2;
+    const HT = 320;
+    const nails = KITTY_NAILS.map((n) => ({
+      x: HL + n.x * HW,
+      y: HT + n.y * HH,
+      w: n.l * HH * 1.35,
+      h: n.w * HH * 1.35,
+      a: n.a,
+    }));
+    const avgW = nails.reduce((s, q) => s + q.w, 0) / nails.length;
+    const avgH = nails.reduce((s, q) => s + q.h, 0) / nails.length;
+
+    return {
+      hands: [{ x: HL, y: HT, w: HW, h: HH }],
+      nails,
+      avgW,
+      avgH,
+    };
+  }
+
+  const isBaby = characterHand === 'baby';
+  const HH = isBaby ? 690 : 780;
+  const HW = HH * ratio * (isBaby ? 1.14 : 1);
+  const HL = (STAGE_W - HW) / 2;
+  const HT = isBaby ? 315 : 255;
+
+  const nails = baseNails.map((n) => ({
+    x: HL + n.x * HW,
+    y: HT + n.y * HH,
+    w: n.l * HH * NAIL_SCALE_K * (isBaby ? 1.05 : 1),
+    h: n.w * HH * NAIL_SCALE_K * (isBaby ? 1.12 : 1),
+    a: n.a,
+  }));
+
+  const avgW = nails.reduce((s, q) => s + q.w, 0) / nails.length;
+  const avgH = nails.reduce((s, q) => s + q.h, 0) / nails.length;
+
+  return {
+    hands: [{ x: HL, y: HT, w: HW, h: HH }],
+    nails,
+    avgW,
+    avgH,
+  };
+}
 
 export interface ScatteredStickerItem {
   stickerIndex: number;
@@ -10,8 +138,9 @@ export interface ScatteredStickerItem {
   y: number;
   angle: number;
   appearDelayMs: number;
-  assignedNailIdx: number | null; // 0..4 if part of the 5 target nails
-  stepOrder: number; // 0..4 execution order
+  assignedNailIdx: number | null;
+  stepOrder: number;
+  isWrongReplacement?: boolean;
 }
 
 export interface SparkleParticle {
@@ -24,23 +153,28 @@ export interface SparkleParticle {
   durationMs: number;
 }
 
-export interface RoundCompiledData {
-  round: RoundConfig;
-  startMs: number;
-  endMs: number;
-  durationMs: number;
-  items: ScatteredStickerItem[];
-  nailOrder: number[]; // order of nails 0..4
-  sparkles: SparkleParticle[];
-  cues: AudioCue[];
-}
-
 export interface AudioCue {
   id: string;
   timeMs: number;
   type: 'pop' | 'land' | 'success' | 'voice';
   stepIndex?: number;
   text?: string;
+}
+
+export interface RoundCompiledData {
+  round: RoundConfig;
+  startMs: number;
+  endMs: number;
+  durationMs: number;
+  layout: HandLayoutSpec;
+  items: ScatteredStickerItem[];
+  nailOrder: number[];
+  stepDurationMs: number;
+  flyDurationMs: number;
+  wrongCheckStartMs: number | null;
+  wrongFixStartMs: number | null;
+  sparkles: SparkleParticle[];
+  cues: AudioCue[];
 }
 
 export interface CompiledTimeline {
@@ -53,7 +187,6 @@ export interface CompiledTimeline {
   allCues: AudioCue[];
 }
 
-// Seeded PRNG so each round renders identically when scrubbed or exported
 function createRng(seedStr: string) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < seedStr.length; i++) {
@@ -77,7 +210,7 @@ function seededShuffle<T>(arr: T[], rand: () => number): T[] {
   return copy;
 }
 
-export const MAX_VIDEO_DURATION_MS = 150_000; // 2 minutos e 30 segundos
+export const MAX_VIDEO_DURATION_MS = 150_000;
 export const BASE_INTRO_MS = 2000;
 export const BASE_ROUND_MS = 8400;
 export const BASE_OUTRO_MS = 2600;
@@ -135,45 +268,73 @@ export function compileShortsTimeline(
   }
 
   const compiledRounds: RoundCompiledData[] = rounds.map((round, rIdx) => {
-    const rand = createRng(`${round.id}_${round.plan.join('-')}`);
+    const rand = createRng(
+      `${round.id}_${round.collection}_${round.characterHand}_${round.plan.join('-')}`
+    );
     const startMs = cursorMs;
     const durationMs = BASE_ROUND_MS * scale;
     const endMs = startMs + durationMs;
     cursorMs = endMs;
 
-    // Build tray pool mirroring original HTML logic
-    const poolIndices = assets.stickers.map((s) => s.index);
+    const layout = computeHandLayout(
+      round.characterHand,
+      assets.ratio,
+      assets.nails
+    );
+    const nailCount = layout.nails.length;
+    const stickerPool = assets.collections[round.collection];
+
+    // Effective initial plan (swap 1 wrong nail when mode === 'find-wrong')
+    const initialPlan = [...round.plan];
+    if (round.mode === 'find-wrong' && round.wrongSwap) {
+      const targetIdx = round.wrongSwap.nailIdx % nailCount;
+      initialPlan[targetIdx] = round.wrongSwap.wrongStickerIdx;
+    }
+
+    // Build tray pool
+    const poolIndices = stickerPool.map((s) => s.index);
     const needCount: Record<number, number> = {};
-    round.plan.forEach((stIdx) => {
+    for (let n = 0; n < nailCount; n++) {
+      const stIdx = initialPlan[n % initialPlan.length];
       needCount[stIdx] = (needCount[stIdx] || 0) + 1;
-    });
+    }
+    if (round.mode === 'find-wrong' && round.wrongSwap) {
+      const rightIdx = round.plan[round.wrongSwap.nailIdx % nailCount];
+      needCount[rightIdx] = (needCount[rightIdx] || 0) + 1;
+    }
+
     for (const [stIdxStr, qty] of Object.entries(needCount)) {
       const stIdx = Number(stIdxStr);
       for (let q = 1; q < qty; q++) {
         poolIndices.push(stIdx);
       }
     }
-    for (let q = 0; q < 10; q++) {
+    for (let q = 0; q < 8; q++) {
       poolIndices.push(poolIndices[Math.floor(rand() * poolIndices.length)]);
     }
 
     const shuffledPool = seededShuffle(poolIndices, rand);
-    const nailOrder = seededShuffle([0, 1, 2, 3, 4], rand);
+    const nailIndices = Array.from({ length: nailCount }, (_, i) => i);
+    const nailOrder =
+      round.mode === 'rainbow'
+        ? nailIndices
+        : seededShuffle(nailIndices, rand);
 
-    // Match each of the 5 nails to a distinct sticker item in the tray
-    const items: ScatteredStickerItem[] = shuffledPool.map((stickerIndex, k) => ({
-      stickerIndex,
-      x: 72 + rand() * (648 - 72),
-      y: 1085 + rand() * (1235 - 1085),
-      angle: -180 + rand() * 360,
-      appearDelayMs: k * 14,
-      assignedNailIdx: null,
-      stepOrder: -1,
-    }));
+    const items: ScatteredStickerItem[] = shuffledPool.map(
+      (stickerIndex, k) => ({
+        stickerIndex,
+        x: 72 + rand() * (648 - 72),
+        y: 1085 + rand() * (1235 - 1085),
+        angle: -180 + rand() * 360,
+        appearDelayMs: k * 12,
+        assignedNailIdx: null,
+        stepOrder: -1,
+      })
+    );
 
     const usedItems = new Set<number>();
     nailOrder.forEach((nailIdx, stepOrder) => {
-      const targetSticker = round.plan[nailIdx];
+      const targetSticker = initialPlan[nailIdx % initialPlan.length];
       const foundPos = items.findIndex(
         (it, idx) => !usedItems.has(idx) && it.stickerIndex === targetSticker
       );
@@ -184,15 +345,26 @@ export function compileShortsTimeline(
       }
     });
 
-    // Compute nail positions matching original D.ratio geometry
-    const HH = 780;
-    const HW = HH * assets.ratio;
-    const HL = (720 - HW) / 2;
-    const HT = 255;
-    const nailsGeo = assets.nails.map((n) => ({
-      x: HL + n.x * HW,
-      y: HT + n.y * HH,
-    }));
+    // Timing adjustments for 10 nails or find-wrong correction
+    const isFindWrong = round.mode === 'find-wrong' && Boolean(round.wrongSwap);
+    const totalWindow = isFindWrong ? 3650 : 4250;
+    const stepDurationMs = totalWindow / nailCount;
+    const flyDurationMs = Math.min(600, stepDurationMs * 0.72);
+    const wrongCheckStartMs = isFindWrong ? 5450 : null;
+    const wrongFixStartMs = isFindWrong ? 6050 : null;
+
+    if (isFindWrong && round.wrongSwap) {
+      const targetNail = round.wrongSwap.nailIdx % nailCount;
+      const rightIdx = round.plan[targetNail];
+      const fixPos = items.findIndex(
+        (it, idx) => !usedItems.has(idx) && it.stickerIndex === rightIdx
+      );
+      if (fixPos !== -1) {
+        usedItems.add(fixPos);
+        items[fixPos].assignedNailIdx = targetNail;
+        items[fixPos].isWrongReplacement = true;
+      }
+    }
 
     const sparkles: SparkleParticle[] = [];
     const roundCues: AudioCue[] = [
@@ -214,9 +386,7 @@ export function compileShortsTimeline(
 
     nailOrder.forEach((nailIdx, stepOrder) => {
       const landLocalMs =
-        ROUND_PHASES.NAIL_START +
-        stepOrder * ROUND_PHASES.NAIL_STEP_MS +
-        ROUND_PHASES.NAIL_FLY_MS;
+        ROUND_PHASES.NAIL_START + stepOrder * stepDurationMs + flyDurationMs;
       roundCues.push({
         id: `r${rIdx}_land_${stepOrder}`,
         timeMs: startMs + landLocalMs * scale,
@@ -224,35 +394,56 @@ export function compileShortsTimeline(
         stepIndex: stepOrder,
       });
 
-      const pos = nailsGeo[nailIdx];
-      for (let i = 0; i < 8; i++) {
+      const pos = layout.nails[nailIdx];
+      for (let i = 0; i < 6; i++) {
         sparkles.push({
           originX: pos.x,
           originY: pos.y,
           angle: rand() * Math.PI * 2,
-          distance: 40 + rand() * 70,
+          distance: 35 + rand() * 65,
           hue: rand() * 360,
           startMs: landLocalMs,
-          durationMs: 650,
+          durationMs: 600,
         });
       }
     });
 
+    if (isFindWrong && round.wrongSwap && wrongFixStartMs !== null) {
+      const pos = layout.nails[round.wrongSwap.nailIdx % nailCount];
+      roundCues.push({
+        id: `r${rIdx}_fix_land`,
+        timeMs: startMs + (wrongFixStartMs + 420) * scale,
+        type: 'land',
+        stepIndex: 4,
+      });
+      for (let i = 0; i < 10; i++) {
+        sparkles.push({
+          originX: pos.x,
+          originY: pos.y,
+          angle: rand() * Math.PI * 2,
+          distance: 40 + rand() * 75,
+          hue: rand() * 360,
+          startMs: wrongFixStartMs + 420,
+          durationMs: 600,
+        });
+      }
+    }
+
+    const completeLocalMs = isFindWrong ? 6600 : ROUND_PHASES.COMPLETE_START;
     roundCues.push({
       id: `r${rIdx}_success`,
-      timeMs: startMs + ROUND_PHASES.COMPLETE_START * scale,
+      timeMs: startMs + completeLocalMs * scale,
       type: 'success',
     });
 
-    // Big burst at completion
     for (let i = 0; i < 18; i++) {
       sparkles.push({
-        originX: HL + HW / 2,
-        originY: HT + HH * 0.45,
+        originX: STAGE_W / 2,
+        originY: 600,
         angle: rand() * Math.PI * 2,
         distance: 50 + rand() * 140,
         hue: rand() * 360,
-        startMs: ROUND_PHASES.COMPLETE_START,
+        startMs: completeLocalMs,
         durationMs: 850,
       });
     }
@@ -264,8 +455,13 @@ export function compileShortsTimeline(
       startMs,
       endMs,
       durationMs,
+      layout,
       items,
       nailOrder,
+      stepDurationMs,
+      flyDurationMs,
+      wrongCheckStartMs,
+      wrongFixStartMs,
       sparkles,
       cues: roundCues,
     };

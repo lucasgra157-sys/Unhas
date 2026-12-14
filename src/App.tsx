@@ -23,11 +23,15 @@ import { recordShortsVideo } from './lib/videoExporter';
 import {
   AudioSettings,
   ChallengeMode,
+  CharacterHand,
   ExportedVideo,
   LoadedNailAssets,
+  NailFinish,
+  NailShape,
   ProjectSettings,
   RoundConfig,
   SkinTone,
+  StickerCollection,
 } from './types/shorts';
 
 const INITIAL_SETTINGS: ProjectSettings = {
@@ -38,7 +42,7 @@ const INITIAL_SETTINGS: ProjectSettings = {
   outroEnabled: true,
   outroTitle: 'Qual cor foi a sua favorita?',
   outroSubtitle: 'INSCREVA-SE NO CANAL!',
-  backdrop: 'pastel-dots',
+  backdrop: 'salon',
   speed: 1,
   useExtendedColors: false,
   resolution: '720x1280',
@@ -245,13 +249,57 @@ export default function App() {
 
   const handleAddRound = () => {
     if (!assets || !canAddMore) return;
-    const modes: ChallengeMode[] = ['single', 'count', 'model'];
+    const modes: ChallengeMode[] = [
+      'single',
+      'count',
+      'model',
+      'memory',
+      'find-wrong',
+      'rainbow',
+      'mystery',
+      'look-duel',
+    ];
     const tones: SkinTone[] = ['light', 'tan', 'brown'];
+    const hands: CharacterHand[] = [
+      'standard',
+      'princess',
+      'mermaid',
+      'kitty',
+      'baby',
+      'two-hands',
+    ];
+    const finishes: NailFinish[] = [
+      'classic',
+      'glitter',
+      'metallic',
+      'gradient',
+      'french',
+      'holographic',
+      'neon',
+    ];
+    const shapes: NailShape[] = ['original', 'almond', 'stiletto', 'ballerina', 'giant'];
+    const collections: StickerCollection[] = [
+      'original',
+      'natal',
+      'oceano',
+      'doces',
+      'animais',
+      'frutas',
+      'espaco',
+      'escola',
+    ];
+    const i = rounds.length;
     const nextRound = createRoundFromMode(
       assets,
-      modes[rounds.length % modes.length],
-      tones[rounds.length % tones.length],
-      settings.useExtendedColors
+      modes[i % modes.length],
+      tones[i % tones.length],
+      settings.useExtendedColors,
+      {
+        characterHand: hands[i % hands.length],
+        nailFinish: finishes[i % finishes.length],
+        nailShape: shapes[i % shapes.length],
+        collection: collections[i % collections.length],
+      }
     );
     setRounds((prev) => [...prev, nextRound]);
     setSelectedRoundId(nextRound.id);
@@ -288,13 +336,56 @@ export default function App() {
   const handleRandomizeAll = () => {
     if (!assets) return;
     const tones: SkinTone[] = ['light', 'tan', 'brown'];
-    const modes: ChallengeMode[] = ['single', 'count', 'model'];
+    const modes: ChallengeMode[] = [
+      'single',
+      'count',
+      'model',
+      'memory',
+      'find-wrong',
+      'rainbow',
+      'mystery',
+      'look-duel',
+    ];
+    const hands: CharacterHand[] = [
+      'standard',
+      'princess',
+      'mermaid',
+      'kitty',
+      'baby',
+      'two-hands',
+    ];
+    const finishes: NailFinish[] = [
+      'classic',
+      'glitter',
+      'metallic',
+      'gradient',
+      'french',
+      'holographic',
+      'neon',
+    ];
+    const shapes: NailShape[] = ['original', 'almond', 'stiletto', 'ballerina', 'original'];
+    const collections: StickerCollection[] = [
+      'original',
+      'natal',
+      'oceano',
+      'doces',
+      'animais',
+      'frutas',
+      'espaco',
+      'escola',
+    ];
     const fresh = rounds.map((_, idx) =>
       createRoundFromMode(
         assets,
-        modes[idx % modes.length],
+        modes[(idx + Math.floor(Math.random() * 3)) % modes.length],
         tones[idx % tones.length],
-        settings.useExtendedColors
+        settings.useExtendedColors,
+        {
+          characterHand: hands[idx % hands.length],
+          nailFinish: finishes[(idx + 1) % finishes.length],
+          nailShape: shapes[idx % shapes.length],
+          collection: collections[idx % collections.length],
+        }
       )
     );
     setRounds(fresh);
@@ -316,7 +407,11 @@ export default function App() {
     const clone: RoundConfig = {
       ...source,
       id: `round_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      plan: [...source.plan] as [number, number, number, number, number],
+      plan: [...source.plan],
+      wrongSwap: source.wrongSwap ? { ...source.wrongSwap } : undefined,
+      duelConfig: source.duelConfig
+        ? { ...source.duelConfig, altPlan: [...source.duelConfig.altPlan] }
+        : undefined,
       colorGroups: source.colorGroups.map((g) => ({ ...g })),
     };
     const next = [...rounds];
