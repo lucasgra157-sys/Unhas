@@ -408,37 +408,66 @@ function drawCharacterHands(
   }
 }
 
-function buildNailShapePath(
+const SHAPE_EXT_RATIO: Record<NailShape, number> = {
+  original: 0,
+  almond: 0.48,
+  stiletto: 0.72,
+  ballerina: 0.58,
+  giant: 1.45,
+};
+
+function getNailTipSign(angleDeg: number): 1 | -1 {
+  return Math.sin((angleDeg * Math.PI) / 180) < 0 ? 1 : -1;
+}
+
+function buildOutwardExtensionPath(
   ctx: CanvasRenderingContext2D,
   shape: Exclude<NailShape, 'original'>,
-  w: number,
-  h: number
+  baseW: number,
+  baseH: number,
+  extPx: number,
+  tipSign: 1 | -1
 ) {
+  const sw = baseW + extPx;
+  const cy = baseH * 0.5;
+  const xAt = (d: number) => (tipSign === 1 ? d : sw - d);
+
+  // Anchor safely inside the standard nail bed (cuticle stays 100% untouched)
+  const dBack = baseW * 0.28;
+  const dWaist = baseW * 0.56;
+  const wBack = baseH * 0.30;
+  const wWaist = baseH * 0.43;
+
   ctx.beginPath();
+  ctx.moveTo(xAt(dBack), cy - wBack);
+  ctx.quadraticCurveTo(xAt(dWaist * 0.8), cy - wWaist, xAt(dWaist), cy - wWaist);
+
   if (shape === 'almond') {
-    ctx.moveTo(w * 0.16, h * 0.9);
-    ctx.quadraticCurveTo(w * 0.08, h * 0.45, w * 0.5, h * 0.02);
-    ctx.quadraticCurveTo(w * 0.92, h * 0.45, w * 0.84, h * 0.9);
-    ctx.quadraticCurveTo(w * 0.5, h * 0.99, w * 0.16, h * 0.9);
+    const dCtrl = baseW + extPx * 0.42;
+    ctx.quadraticCurveTo(xAt(dCtrl), cy - baseH * 0.38, xAt(sw - 3), cy - baseH * 0.05);
+    ctx.quadraticCurveTo(xAt(sw + 3), cy, xAt(sw - 3), cy + baseH * 0.05);
+    ctx.quadraticCurveTo(xAt(dCtrl), cy + baseH * 0.38, xAt(dWaist), cy + wWaist);
   } else if (shape === 'stiletto') {
-    ctx.moveTo(w * 0.15, h * 0.9);
-    ctx.quadraticCurveTo(w * 0.12, h * 0.45, w * 0.5, h * 0.0);
-    ctx.quadraticCurveTo(w * 0.88, h * 0.45, w * 0.85, h * 0.9);
-    ctx.quadraticCurveTo(w * 0.5, h * 0.99, w * 0.15, h * 0.9);
+    const dCtrl = baseW * 0.92 + extPx * 0.36;
+    ctx.quadraticCurveTo(xAt(dCtrl), cy - baseH * 0.30, xAt(sw - 2), cy - baseH * 0.024);
+    ctx.quadraticCurveTo(xAt(sw + 2), cy, xAt(sw - 2), cy + baseH * 0.024);
+    ctx.quadraticCurveTo(xAt(dCtrl), cy + baseH * 0.30, xAt(dWaist), cy + wWaist);
   } else if (shape === 'ballerina') {
-    ctx.moveTo(w * 0.15, h * 0.9);
-    ctx.lineTo(w * 0.28, h * 0.06);
-    ctx.quadraticCurveTo(w * 0.5, h * 0.02, w * 0.72, h * 0.06);
-    ctx.lineTo(w * 0.85, h * 0.9);
-    ctx.quadraticCurveTo(w * 0.5, h * 0.99, w * 0.15, h * 0.9);
+    const dTip = Math.max(dWaist + 8, sw - 10);
+    ctx.lineTo(xAt(dTip), cy - baseH * 0.21);
+    ctx.quadraticCurveTo(xAt(sw + 1), cy - baseH * 0.19, xAt(sw), cy);
+    ctx.quadraticCurveTo(xAt(sw + 1), cy + baseH * 0.19, xAt(dTip), cy + baseH * 0.21);
+    ctx.lineTo(xAt(dWaist), cy + wWaist);
   } else {
-    // giant comedic nail
-    ctx.moveTo(w * 0.12, h * 0.92);
-    ctx.quadraticCurveTo(w * 0.04, h * 0.38, w * 0.18, h * 0.06);
-    ctx.quadraticCurveTo(w * 0.5, -h * 0.03, w * 0.82, h * 0.06);
-    ctx.quadraticCurveTo(w * 0.96, h * 0.38, w * 0.88, h * 0.92);
-    ctx.quadraticCurveTo(w * 0.5, h * 1.0, w * 0.12, h * 0.92);
+    // giant comedic outward extension
+    const dCtrl = baseW + extPx * 0.62;
+    const dTip = Math.max(dWaist + 12, sw - 26);
+    ctx.quadraticCurveTo(xAt(dCtrl), cy - baseH * 0.46, xAt(dTip), cy - baseH * 0.36);
+    ctx.quadraticCurveTo(xAt(sw + 6), cy, xAt(dTip), cy + baseH * 0.36);
+    ctx.quadraticCurveTo(xAt(dCtrl), cy + baseH * 0.46, xAt(dWaist), cy + wWaist);
   }
+
+  ctx.quadraticCurveTo(xAt(dWaist * 0.8), cy + wWaist, xAt(dBack), cy + wBack);
   ctx.closePath();
 }
 
@@ -448,66 +477,81 @@ function applyFinishOverlay(
   h: number,
   finish: NailFinish,
   baseHex: string,
-  globalMs: number
+  globalMs: number,
+  tipSign: 1 | -1
 ) {
   if (finish === 'classic') return;
 
+  const xAt = (d: number) => (tipSign === 1 ? d : w - d);
+
   if (finish === 'gradient') {
-    const grad = sctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
-    grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.0)');
-    grad.addColorStop(1, 'rgba(15, 23, 42, 0.25)');
+    const grad = sctx.createLinearGradient(xAt(0), 0, xAt(w), 0);
+    grad.addColorStop(0, 'rgba(15, 23, 42, 0.22)');
+    grad.addColorStop(0.45, 'rgba(255, 255, 255, 0.0)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0.82)');
     sctx.fillStyle = grad;
     sctx.fillRect(0, 0, w, h);
     return;
   }
 
   if (finish === 'metallic') {
-    const grad = sctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, 'rgba(15, 23, 42, 0.35)');
-    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.82)');
-    grad.addColorStop(0.48, 'rgba(255, 255, 255, 0.1)');
-    grad.addColorStop(0.75, 'rgba(15, 23, 42, 0.35)');
-    grad.addColorStop(0.9, 'rgba(255, 255, 255, 0.45)');
+    // Cylindrical chrome reflection lengthwise down the nail
+    const grad = sctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, 'rgba(15, 23, 42, 0.36)');
+    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.84)');
+    grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
+    grad.addColorStop(0.76, 'rgba(15, 23, 42, 0.34)');
+    grad.addColorStop(0.92, 'rgba(255, 255, 255, 0.45)');
     sctx.fillStyle = grad;
     sctx.fillRect(0, 0, w, h);
     return;
   }
 
   if (finish === 'french') {
-    // Crisp contrasting pastel/white French tip
+    // Crisp contrasting French manicure tip strictly at the outward tip
+    const tipDepth = Math.min(82, Math.max(54, w * 0.25));
+    const smileEdge = xAt(w - tipDepth * 1.12);
+    const smileCenter = xAt(w - tipDepth * 0.68);
+    const tipOver = xAt(w + 14);
+
     sctx.fillStyle = '#ffffff';
     sctx.beginPath();
-    sctx.ellipse(w * 0.5, h * 0.09, w * 0.52, h * 0.17, 0, 0, Math.PI);
+    sctx.moveTo(smileEdge, -4);
+    sctx.quadraticCurveTo(smileCenter, h * 0.5, smileEdge, h + 4);
+    sctx.lineTo(tipOver, h + 4);
+    sctx.lineTo(tipOver, -4);
+    sctx.closePath();
     sctx.fill();
 
     sctx.strokeStyle = baseHex;
     sctx.lineWidth = 4;
     sctx.beginPath();
-    sctx.ellipse(w * 0.5, h * 0.09, w * 0.52, h * 0.17, 0, 0.1, Math.PI - 0.1);
+    sctx.moveTo(smileEdge, 0);
+    sctx.quadraticCurveTo(smileCenter, h * 0.5, smileEdge, h);
     sctx.stroke();
     return;
   }
 
   if (finish === 'glitter') {
     const specks = [
-      [0.25, 0.2], [0.65, 0.16], [0.42, 0.35], [0.75, 0.42],
-      [0.22, 0.54], [0.58, 0.62], [0.35, 0.76], [0.72, 0.82],
-      [0.5, 0.12], [0.32, 0.46], [0.66, 0.3], [0.48, 0.86],
+      [0.16, 0.26], [0.28, 0.68], [0.38, 0.34], [0.46, 0.78],
+      [0.54, 0.22], [0.62, 0.56], [0.70, 0.30], [0.78, 0.72],
+      [0.85, 0.44], [0.91, 0.52], [0.22, 0.48], [0.66, 0.80],
     ];
     specks.forEach(([px, py], idx) => {
       const pulse = 0.55 + 0.45 * Math.sin(globalMs * 0.01 + idx * 1.4);
-      sctx.fillStyle = idx % 2 === 0 ? `rgba(255,255,255,${pulse})` : `rgba(253,224,71,${pulse})`;
+      sctx.fillStyle =
+        idx % 2 === 0 ? `rgba(255,255,255,${pulse})` : `rgba(253,224,71,${pulse})`;
       sctx.beginPath();
-      sctx.arc(w * px, h * py, idx % 3 === 0 ? 4.5 : 3, 0, Math.PI * 2);
+      sctx.arc(xAt(w * px), h * py, idx % 3 === 0 ? 4.5 : 3, 0, Math.PI * 2);
       sctx.fill();
     });
     return;
   }
 
   if (finish === 'holographic') {
-    const shift = ((globalMs * 0.0008) % 1);
-    const holo = sctx.createLinearGradient(0, 0, w, h);
+    const shift = (globalMs * 0.0008) % 1;
+    const holo = sctx.createLinearGradient(xAt(0), 0, xAt(w), h);
     holo.addColorStop(0, `hsla(${(shift * 360) % 360}, 95%, 72%, 0.48)`);
     holo.addColorStop(0.35, `hsla(${(shift * 360 + 90) % 360}, 95%, 72%, 0.48)`);
     holo.addColorStop(0.7, `hsla(${(shift * 360 + 190) % 360}, 95%, 72%, 0.48)`);
@@ -515,15 +559,22 @@ function applyFinishOverlay(
     sctx.fillStyle = holo;
     sctx.fillRect(0, 0, w, h);
 
-    sctx.fillStyle = 'rgba(255,255,255,0.6)';
+    sctx.fillStyle = 'rgba(255,255,255,0.58)';
     sctx.beginPath();
-    sctx.ellipse(w * 0.35, h * 0.3, w * 0.08, h * 0.22, -0.2, 0, Math.PI * 2);
+    sctx.ellipse(xAt(w * 0.45), h * 0.3, w * 0.22, h * 0.09, 0, 0, Math.PI * 2);
     sctx.fill();
     return;
   }
 
   if (finish === 'neon') {
-    const neonGrad = sctx.createRadialGradient(w * 0.5, h * 0.5, 4, w * 0.5, h * 0.5, w * 0.7);
+    const neonGrad = sctx.createRadialGradient(
+      xAt(w * 0.55),
+      h * 0.5,
+      4,
+      xAt(w * 0.55),
+      h * 0.5,
+      Math.max(w, h) * 0.65
+    );
     neonGrad.addColorStop(0, 'rgba(255,255,255,0.55)');
     neonGrad.addColorStop(1, 'rgba(255,255,255,0.0)');
     sctx.fillStyle = neonGrad;
@@ -542,11 +593,16 @@ function drawStyledSticker(
   finish: NailFinish,
   shape: NailShape,
   globalMs: number,
-  isPlacedOnNail: boolean
+  isPlacedOnNail: boolean,
+  shapeProgress = isPlacedOnNail ? 1 : 0
 ) {
-  const effectiveH = shape === 'giant' && isPlacedOnNail ? h * 1.85 : h;
-  const effectiveW = shape === 'giant' && isPlacedOnNail ? w * 1.25 : w;
   const colHex = COLOR_META[sticker.color]?.hex ?? '#f43f5e';
+  const tipSign = getNailTipSign(angleDeg);
+  const extRatio =
+    isPlacedOnNail && shape !== 'original'
+      ? SHAPE_EXT_RATIO[shape] * Math.max(0, Math.min(1, shapeProgress))
+      : 0;
+  const extDisplay = w * extRatio;
 
   ctx.save();
   ctx.translate(x, y);
@@ -561,31 +617,22 @@ function drawStyledSticker(
     ctx.shadowOffsetY = 2;
   }
 
-  if (shape === 'original' && finish === 'classic') {
-    ctx.drawImage(
-      sticker.image,
-      -effectiveW / 2,
-      -effectiveH / 2,
-      effectiveW,
-      effectiveH
-    );
+  if (extRatio <= 0.01 && finish === 'classic') {
+    ctx.drawImage(sticker.image, -w / 2, -h / 2, w, h);
     ctx.restore();
     return;
   }
 
-  const sw = 136;
-  const sh = shape === 'giant' && isPlacedOnNail ? 240 : 196;
+  const baseW = 240;
+  const baseH = 120;
+  const extPx = Math.round(baseW * extRatio);
+  const sw = baseW + extPx;
+  const sh = baseH;
   const scratch = getScratchCanvas('nail', sw, sh);
   const sctx = scratch.getContext('2d');
 
   if (!sctx) {
-    ctx.drawImage(
-      sticker.image,
-      -effectiveW / 2,
-      -effectiveH / 2,
-      effectiveW,
-      effectiveH
-    );
+    ctx.drawImage(sticker.image, -w / 2, -h / 2, w, h);
     ctx.restore();
     return;
   }
@@ -593,42 +640,46 @@ function drawStyledSticker(
   sctx.clearRect(0, 0, sw, sh);
   sctx.globalCompositeOperation = 'source-over';
 
-  if (shape === 'original') {
-    sctx.drawImage(sticker.image, 0, 0, sw, sh);
-    sctx.globalCompositeOperation = 'source-atop';
-    applyFinishOverlay(sctx, sw, sh, finish, colHex, globalMs);
-  } else {
+  const baseX = tipSign === -1 ? extPx : 0;
+
+  if (extPx > 2 && shape !== 'original') {
+    // 1. Draw seamless outward tip extension behind the standard nail bed
     sctx.save();
-    buildNailShapePath(sctx, shape, sw, sh);
+    buildOutwardExtensionPath(sctx, shape, baseW, baseH, extPx, tipSign);
     sctx.fillStyle = colHex;
     sctx.fill();
+
+    // Subtle 3D cylindrical gloss matching the standard sticker shine
+    sctx.save();
     sctx.clip();
-
-    // Blend sticker artwork centered inside custom shape
-    sctx.drawImage(sticker.image, sw * 0.08, sh * 0.14, sw * 0.84, sh * 0.78);
-    applyFinishOverlay(sctx, sw, sh, finish, colHex, globalMs);
-
-    // Glossy edge highlight
-    sctx.fillStyle = 'rgba(255,255,255,0.34)';
-    sctx.beginPath();
-    sctx.ellipse(sw * 0.32, sh * 0.38, sw * 0.07, sh * 0.24, -0.1, 0, Math.PI * 2);
-    sctx.fill();
+    const sheen = sctx.createLinearGradient(0, 0, 0, sh);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.26)');
+    sheen.addColorStop(0.28, 'rgba(255,255,255,0.44)');
+    sheen.addColorStop(0.55, 'rgba(255,255,255,0.0)');
+    sheen.addColorStop(1, 'rgba(15,23,42,0.22)');
+    sctx.fillStyle = sheen;
+    sctx.fillRect(0, 0, sw, sh);
     sctx.restore();
 
-    // Crisp cartoon nail rim
-    buildNailShapePath(sctx, shape, sw, sh);
-    sctx.lineWidth = shape === 'giant' ? 5 : 3.5;
-    sctx.strokeStyle = finish === 'neon' ? '#ffffff' : 'rgba(58,42,64,0.38)';
+    // Clean cartoon edge on extended tip
+    sctx.lineWidth = shape === 'giant' ? 4.5 : 3.5;
+    sctx.strokeStyle = finish === 'neon' ? '#ffffff' : 'rgba(58,42,64,0.34)';
     sctx.stroke();
+    sctx.restore();
   }
 
-  ctx.drawImage(
-    scratch,
-    -effectiveW / 2,
-    -effectiveH / 2,
-    effectiveW,
-    effectiveH
-  );
+  // 2. Draw standard sticker nail bed in its exact untouched shape & cuticle position
+  sctx.drawImage(sticker.image, baseX, 0, baseW, baseH);
+
+  // 3. Apply finish across the combined standard bed + outward tip
+  if (finish !== 'classic') {
+    sctx.globalCompositeOperation = 'source-atop';
+    applyFinishOverlay(sctx, sw, sh, finish, colHex, globalMs, tipSign);
+    sctx.globalCompositeOperation = 'source-over';
+  }
+
+  const drawX = tipSign === -1 ? -w / 2 - extDisplay : -w / 2;
+  ctx.drawImage(scratch, drawX, -h / 2, w + extDisplay, h);
   ctx.restore();
 }
 
@@ -873,11 +924,20 @@ function drawTopChallengeCard(
         if (!st) return;
         const sw = n.l * mhH * 1.2;
         const sh = n.w * mhH * 1.2;
-        ctx.save();
-        ctx.translate(mx + n.x * mhW, my + n.y * mhH);
-        ctx.rotate((n.a * Math.PI) / 180);
-        ctx.drawImage(st.image, -sw / 2, -sh / 2, sw, sh);
-        ctx.restore();
+        drawStyledSticker(
+          ctx,
+          st,
+          mx + n.x * mhW,
+          my + n.y * mhH,
+          sw,
+          sh,
+          n.a,
+          round.nailFinish,
+          round.nailShape,
+          localMs,
+          true,
+          1
+        );
       });
     }
     ctx.restore();
@@ -929,7 +989,20 @@ function drawTopChallengeCard(
       const st = stickerPool[round.plan[i % round.plan.length]];
 
       if (revealed && st) {
-        ctx.drawImage(st.image, bx + 10, by - 4, boxSize - 20, boxSize + 8);
+        drawStyledSticker(
+          ctx,
+          st,
+          bx + boxSize / 2,
+          by + boxSize / 2,
+          boxSize + 8,
+          boxSize - 24,
+          90,
+          round.nailFinish,
+          'original',
+          localMs,
+          false,
+          0
+        );
       } else {
         ctx.fillStyle = '#f43f5e';
         drawRoundedRect(ctx, bx, by, boxSize, boxSize, 16);
@@ -970,7 +1043,22 @@ function drawTopChallengeCard(
       ctx.lineWidth = 4;
       ctx.stroke();
     }
-    if (stA) ctx.drawImage(stA.image, cardX + 34, cardTop + 32, 48, 72);
+    if (stA) {
+      drawStyledSticker(
+        ctx,
+        stA,
+        cardX + 58,
+        cardTop + 72,
+        74,
+        42,
+        90,
+        round.nailFinish,
+        'original',
+        localMs,
+        false,
+        0
+      );
+    }
     ctx.fillStyle = '#0f172a';
     ctx.textAlign = 'left';
     ctx.font = '800 24px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -996,7 +1084,22 @@ function drawTopChallengeCard(
     ctx.fillStyle = '#f8fafc';
     drawRoundedRect(ctx, cardX + cardW - 230, cardTop + 18, 212, 112, 16);
     ctx.fill();
-    if (stB) ctx.drawImage(stB.image, cardX + cardW - 214, cardTop + 32, 48, 72);
+    if (stB) {
+      drawStyledSticker(
+        ctx,
+        stB,
+        cardX + cardW - 190,
+        cardTop + 72,
+        74,
+        42,
+        90,
+        round.nailFinish,
+        'original',
+        localMs,
+        false,
+        0
+      );
+    }
     ctx.fillStyle = '#475569';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
@@ -1193,6 +1296,7 @@ function drawRoundFrame(
     let h = PH * (0.2 + 0.8 * appearEase);
     let opacity = Math.min(1, appearP * 1.4) * fadeAlpha;
     let placed = false;
+    let shapeProgress = 0;
 
     // Regular step flight
     if (item.assignedNailIdx !== null && item.stepOrder >= 0 && !item.isWrongReplacement) {
@@ -1202,6 +1306,7 @@ function drawRoundFrame(
         const flyEase = easeOutBack(flyP);
         const target = layout.nails[item.assignedNailIdx];
         placed = true;
+        shapeProgress = Math.min(1, flyP * 1.35);
 
         x = item.x + (target.x - item.x) * flyEase;
         y = item.y + (target.y - item.y) * flyEase;
@@ -1261,6 +1366,7 @@ function drawRoundFrame(
       const fixEase = easeOutBack(fixP);
       const target = layout.nails[item.assignedNailIdx];
       placed = true;
+      shapeProgress = Math.min(1, fixP * 1.35);
 
       x = item.x + (target.x - item.x) * fixEase;
       y = item.y + (target.y - item.y) * fixEase;
@@ -1289,7 +1395,8 @@ function drawRoundFrame(
       round.nailFinish,
       round.nailShape,
       globalMs,
-      placed
+      placed,
+      shapeProgress
     );
     ctx.restore();
   }

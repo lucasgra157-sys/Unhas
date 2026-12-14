@@ -74,8 +74,8 @@ function drawSeasonalStickerToDataUrl(
   symbol: string,
   variant: number
 ): string {
-  const w = 136;
-  const h = 196;
+  const w = 240;
+  const h = 120;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -84,80 +84,75 @@ function drawSeasonalStickerToDataUrl(
 
   const hex = COLOR_HEX[color];
 
-  // Classic rounded nail sticker silhouette matching attachment proportions
+  // Horizontal capsule nail sticker silhouette matching attachment D.st (240x119)
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(w * 0.16, h * 0.84);
-  ctx.quadraticCurveTo(w * 0.1, h * 0.42, w * 0.16, h * 0.22);
-  ctx.quadraticCurveTo(w * 0.5, h * 0.02, w * 0.84, h * 0.22);
-  ctx.quadraticCurveTo(w * 0.9, h * 0.42, w * 0.84, h * 0.84);
-  ctx.quadraticCurveTo(w * 0.5, h * 0.96, w * 0.16, h * 0.84);
+  ctx.roundRect(4, 4, w - 8, h - 8, (h - 8) / 2);
   ctx.closePath();
 
-  // Base polish fill
-  const grad = ctx.createLinearGradient(0, 0, w, h);
-  grad.addColorStop(0, hex);
-  grad.addColorStop(1, hex);
-  ctx.fillStyle = grad;
+  ctx.fillStyle = hex;
   ctx.fill();
-
   ctx.clip();
 
   // Subtle variant background pattern inside sticker
   ctx.fillStyle = 'rgba(255,255,255,0.22)';
   if (variant === 0) {
-    // Polka dots
-    for (let ry = 28; ry < h; ry += 38) {
-      for (let rx = 24; rx < w; rx += 38) {
+    for (let rx = 24; rx < w; rx += 38) {
+      for (let ry = 24; ry < h; ry += 36) {
         ctx.beginPath();
-        ctx.arc(rx + ((ry / 38) % 2) * 14, ry, 7, 0, Math.PI * 2);
+        ctx.arc(rx + ((ry / 36) % 2) * 14, ry, 7, 0, Math.PI * 2);
         ctx.fill();
       }
     }
   } else if (variant === 1) {
-    // Diagonal stripes
     ctx.save();
     ctx.rotate(-0.45);
-    for (let sx = -100; sx < w + 120; sx += 28) {
+    for (let sx = -80; sx < w + 100; sx += 28) {
       ctx.fillRect(sx, -40, 10, h + 140);
     }
     ctx.restore();
   } else {
-    // Soft radial aura
-    const rad = ctx.createRadialGradient(w * 0.5, h * 0.45, 8, w * 0.5, h * 0.45, 65);
+    const rad = ctx.createRadialGradient(
+      w * 0.5,
+      h * 0.5,
+      8,
+      w * 0.5,
+      h * 0.5,
+      90
+    );
     rad.addColorStop(0, 'rgba(255,255,255,0.45)');
     rad.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = rad;
     ctx.fillRect(0, 0, w, h);
   }
 
-  // Glossy left highlight
-  ctx.fillStyle = 'rgba(255,255,255,0.42)';
+  // Glossy lengthwise highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
   ctx.beginPath();
-  ctx.ellipse(w * 0.34, h * 0.32, w * 0.08, h * 0.2, -0.15, 0, Math.PI * 2);
+  ctx.ellipse(w * 0.5, h * 0.28, w * 0.28, h * 0.09, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Crisp themed sticker badge in center
+  // Crisp themed sticker badge in center (rotated -90deg so it reads upright on fingers)
   ctx.fillStyle = 'rgba(255,255,255,0.88)';
   ctx.beginPath();
-  ctx.arc(w * 0.5, h * 0.54, 34, 0, Math.PI * 2);
+  ctx.arc(w * 0.5, h * 0.5, 34, 0, Math.PI * 2);
   ctx.fill();
 
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.5);
+  ctx.rotate(-Math.PI / 2);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '46px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-  ctx.fillText(symbol, w * 0.5, h * 0.56);
+  ctx.font =
+    '42px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.fillText(symbol, 0, 2);
+  ctx.restore();
 
   ctx.restore();
 
   // Crisp outline
   ctx.beginPath();
-  ctx.moveTo(w * 0.16, h * 0.84);
-  ctx.quadraticCurveTo(w * 0.1, h * 0.42, w * 0.16, h * 0.22);
-  ctx.quadraticCurveTo(w * 0.5, h * 0.02, w * 0.84, h * 0.22);
-  ctx.quadraticCurveTo(w * 0.9, h * 0.42, w * 0.84, h * 0.84);
-  ctx.quadraticCurveTo(w * 0.5, h * 0.96, w * 0.16, h * 0.84);
-  ctx.closePath();
+  ctx.roundRect(4, 4, w - 8, h - 8, (h - 8) / 2);
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(58,42,64,0.35)';
   ctx.stroke();
